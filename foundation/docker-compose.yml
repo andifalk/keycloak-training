@@ -1,0 +1,203 @@
+services:
+
+  postgres:
+    image: postgres:17
+    container_name: kc-postgres
+
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: keycloak
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  samba-ad:
+    image: quay.io/samba.org/samba-ad-server:v0.9
+    platform: linux/amd64
+    container_name: samba-ad
+    hostname: dc1
+    privileged: true
+
+    environment:
+      SAMBACC_CONFIG: /etc/samba-container/config.json
+      SAMBA_CONTAINER_ID: training-ad
+
+    volumes:
+      - ./samba-ad/config.json:/etc/samba-container/config.json:ro
+      - samba_data:/var/lib/samba
+      - samba_config:/etc/samba
+      - ./certs:/run/training-certs:ro
+
+    restart: unless-stopped
+
+  samba-seed:
+    image: quay.io/samba.org/samba-ad-server:v0.9
+    platform: linux/amd64
+    container_name: samba-seed
+
+    entrypoint: ["/bin/sh", "/scripts/seed.sh"]
+
+    volumes:
+      - ./samba-ad/seed.sh:/scripts/seed.sh:ro
+      - samba_data:/var/lib/samba
+      - samba_config:/etc/samba
+
+    depends_on:
+      samba-ad:
+        condition: service_started
+
+    restart: "no"
+
+  #openldap:
+  #  image: osixia/openldap:1.5.0
+  #  container_name: openldap
+  #  command: ["--copy-service"]
+
+  #  environment:
+  #    LDAP_ORGANISATION: "Lab"
+  #    LDAP_DOMAIN: "lab.local"
+  #    LDAP_ADMIN_PASSWORD: "admin"
+
+  #  ports:
+  #    - "389:389"
+  #    - "636:636"
+
+  #  volumes:
+  #    - ldap_data:/var/lib/ldap
+  #    - ldap_config:/etc/ldap/slapd.d
+  #    - ./users-and-groups.ldif:/container/service/slapd/assets/config/bootstrap/ldif/custom/50-users-and-groups.ldif:ro
+
+  #  restart: unless-stopped
+
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    platform: linux/amd64
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    container_name: keycloak
+    ports:
+      - "8080:8080"
+      - "9000:9000"
+
+    command:
+      - start-dev
+      - --import-realm
+    
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: keycloak
+      KC_HOSTNAME: localhost
+      KC_HOSTNAME_STRICT: "false"
+      KC_HTTP_ENABLED: "true"
+      KC_NODE_NAME: kc-node
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
+      KC_EVENT_METRICS_USER_ENABLED: "true"
+      KC_CACHE_METRICS_HISTOGRAMS_ENABLED: "true"
+      KC_HTTP_METRICS_HISTOGRAMS_ENABLED: "true"
+      KC_HTTP_METRICS_SLOS: "5,10,25,50,250,500,1000,2500,5000,10000"
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_TRUSTSTORE_PATHS: /opt/keycloak/conf/truststores
+    volumes:
+      - ./realm-import:/opt/keycloak/data/import:ro
+      - ./certs/root-ca.crt:/opt/keycloak/conf/truststores/root-ca.crt:ro
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailhog:
+        condition: service_started
+
+  pgadmin:
+    image: dpage/pgadmin4
+
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+
+    ports:
+      - "5050:80"
+
+  sales-portal:
+    build: ./sales-portal
+    environment:
+      PORT: "3000"
+      SESSION_SECRET: "training-only-change-me"
+      OIDC_CLIENT_ID: sales-portal
+      OIDC_CLIENT_SECRET: sales-portal-secret
+      OIDC_PUBLIC_ISSUER: http://localhost:8080/realms/foundation-training
+      OIDC_INTERNAL_ISSUER: http://keycloak:8080/realms/foundation-training
+      OIDC_REDIRECT_URI: http://localhost:3000/callback
+      OIDC_POST_LOGOUT_REDIRECT_URI: http://localhost:3000/
+    ports:
+      - "3000:3000"
+    depends_on:
+      - keycloak
+
+  service-portal:
+    build: ./service-portal
+    environment:
+      PORT: "3001"
+      SESSION_SECRET: "training-only-change-me"
+      OIDC_CLIENT_ID: service-portal
+      OIDC_CLIENT_SECRET: service-portal-secret
+      OIDC_PUBLIC_ISSUER: http://localhost:8080/realms/foundation-training
+      OIDC_INTERNAL_ISSUER: http://keycloak:8080/realms/foundation-training
+      OIDC_REDIRECT_URI: http://localhost:3001/callback
+      OIDC_POST_LOGOUT_REDIRECT_URI: http://localhost:3001/
+    ports:
+      - "3001:3001"
+    depends_on:
+      - keycloak
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+
+    ports:
+      - "9090:9090"
+
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+    depends_on:
+      - keycloak
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+
+    ports:
+      - "4000:3000"
+
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+
+    volumes:
+      - grafana-data:/var/lib/grafana
+
+    depends_on:
+      - prometheus
+
+volumes:
+  postgres_data:
+  grafana-data:
+  samba_data:
+  samba_config:
+  ldap_data:
+  ldap_config:

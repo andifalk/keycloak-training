@@ -1,0 +1,18 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: keycloak-1
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - keycloak-1:9000
+  - job_name: keycloak-2
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - keycloak-2:9000
+  - job_name: prometheus
+    static_configs:
+      - targets:
+          - localhost:9090

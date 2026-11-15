@@ -1,0 +1,10 @@
+[server_cert]
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature,keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = @alt_names
+
+[alt_names]
+DNS.1 = dc1.corp.test
+DNS.2 = samba-ad
+DNS.3 = dc1

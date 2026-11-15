@@ -1,0 +1,78 @@
+
+{
+  "samba-container-config": "v0",
+  "configs": {
+    "training-ad": {
+      "instance_name": "DC1",
+      "instance_features": ["addc"],
+      "domain_settings": "training",
+      "globals": ["training"]
+    }
+  },
+  "globals": {
+    "training": {
+      "options": {
+        "dns forwarder": "1.1.1.1",
+        "tls enabled": "yes",
+        "tls cafile": "/run/training-certs/root-ca.crt",
+        "tls certfile": "/run/training-certs/samba-ad.crt",
+        "tls keyfile": "/run/training-certs/samba-ad.key",
+        "ldap server require strong auth": "yes"
+      }
+    }
+  },
+  "domain_settings": {
+    "training": {
+      "realm": "CORP.TEST",
+      "short_domain": "CORP",
+      "admin_password": "TrainingAdmin2026!"
+    }
+  },
+  "domain_groups": {
+    "training": [
+      {"name": "Travel-Users"},
+      {"name": "Travel-Managers"},
+      {"name": "Finance-Users"},
+      {"name": "IAM-Admins"}
+    ]
+  },
+  "domain_users": {
+    "training": [
+      {
+        "name": "alice",
+        "password": "Welcome2026!Alice",
+        "given_name": "Alice",
+        "surname": "Anderson",
+        "member_of": ["Travel-Users"]
+      },
+      {
+        "name": "bob",
+        "password": "Welcome2026!Bob",
+        "given_name": "Bob",
+        "surname": "Brown",
+        "member_of": ["Travel-Users", "Travel-Managers"]
+      },
+      {
+        "name": "charlie",
+        "password": "Welcome2026!Charlie",
+        "given_name": "Charlie",
+        "surname": "Clark",
+        "member_of": ["Travel-Users", "Finance-Users"]
+      },
+      {
+        "name": "diana",
+        "password": "Welcome2026!Diana",
+        "given_name": "Diana",
+        "surname": "Davis",
+        "member_of": ["Travel-Users", "Finance-Users"]
+      },
+      {
+        "name": "eve",
+        "password": "Welcome2026!Eve",
+        "given_name": "Eve",
+        "surname": "Evans",
+        "member_of": ["IAM-Admins"]
+      }
+    ]
+  }
+}

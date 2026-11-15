@@ -1,0 +1,40 @@
+# Base DN configured by LDAP_DOMAIN=lab.local in docker-compose.yml.
+# Import once into a fresh directory; the base DN already exists.
+
+dn: ou=users,dc=lab,dc=local
+objectClass: organizationalUnit
+ou: users
+
+dn: ou=groups,dc=lab,dc=local
+objectClass: organizationalUnit
+ou: groups
+
+dn: uid=donaldduck,ou=users,dc=lab,dc=local
+objectClass: inetOrgPerson
+uid: donaldduck
+cn: Donald Duck
+givenName: Donald
+sn: Duck
+mail: donald.duck@example.org
+userPassword: donaldduck
+
+dn: uid=dagobertduck,ou=users,dc=lab,dc=local
+objectClass: inetOrgPerson
+uid: dagobertduck
+cn: Dagobert Duck
+givenName: Dagobert
+sn: Duck
+mail: dagobert.duck@example.org
+userPassword: dagobertduck
+
+dn: cn=demogroup1,ou=groups,dc=lab,dc=local
+objectClass: groupOfNames
+cn: demogroup1
+member: uid=donaldduck,ou=users,dc=lab,dc=local
+member: uid=dagobertduck,ou=users,dc=lab,dc=local
+
+dn: cn=demogroup2,ou=groups,dc=lab,dc=local
+objectClass: groupOfNames
+cn: demogroup2
+member: uid=donaldduck,ou=users,dc=lab,dc=local
+member: uid=dagobertduck,ou=users,dc=lab,dc=local
