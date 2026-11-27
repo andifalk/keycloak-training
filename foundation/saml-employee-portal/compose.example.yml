@@ -1,0 +1,33 @@
+services:
+  employee-portal:
+    build: ./saml-employee-portal
+    ports:
+      - "8083:8080"
+    environment:
+      SP_BASE_URL: http://localhost:8083
+      IDP_SSO_URL: http://localhost:8080/realms/foundation-training/protocol/saml
+      IDP_CERT: /app/certs/idp-signing.pem
+      IDP_METADATA_URL: ${SAML_IDP_METADATA_URL:-http://keycloak:8080/realms/foundation-training/protocol/saml/descriptor}
+      SESSION_SECRET: ${SAML_SESSION_SECRET}
+      COOKIE_SECURE: "false"
+    depends_on:
+      keycloak:
+        condition: service_started
+    # Run on every container start, including docker compose restart.
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        attempt=0
+        until python3 /app/download-idp-cert.py \
+          --metadata-url "$$IDP_METADATA_URL" --output "$$IDP_CERT"; do
+          attempt=$$((attempt + 1))
+          if [ "$$attempt" -ge 30 ]; then
+            echo "Cannot obtain IdP signing certificate; portal will not start." >&2
+            exit 1
+          fi
+          echo "Waiting for Keycloak SAML metadata (attempt $$attempt/30)..."
+          sleep 5
+        done
+        exec node app.js
+    restart: unless-stopped
